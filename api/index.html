@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RadarGamer — Comparador de Precios de Juegos PC y Steam</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { text-align: center; padding: 20px 0; }
+    h1 { color: #38bdf8; margin: 0; font-size: 2rem; }
+    p.sub { color: #94a3b8; margin-top: 6px; }
+    .search-box { display: flex; gap: 10px; margin: 20px 0; }
+    input { flex: 1; padding: 14px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white; font-size: 1rem; }
+    button { padding: 14px 24px; border-radius: 8px; border: none; background: #0284c7; color: white; font-weight: bold; cursor: pointer; font-size: 1rem; }
+    button:hover { background: #0369a1; }
+    .dolar-bar { background: #1e293b; padding: 10px 15px; border-radius: 8px; font-size: 0.9rem; color: #cbd5e1; margin-bottom: 20px; display: none; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 20px; border: 1px solid #334155; }
+    .card-header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .card-header img { width: 160px; border-radius: 8px; object-fit: cover; }
+    .ig-btn { display: inline-block; background: #ff5400; color: white; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; margin-top: 8px; font-size: 0.9rem; }
+    .ig-btn:hover { background: #e04a00; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; }
+    .badge { background: #16a34a; color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 0.8rem; }
+    .buy-link { color: #38bdf8; text-decoration: none; font-weight: bold; }
+    footer { text-align: center; color: #64748b; font-size: 0.85rem; margin-top: 40px; padding-top: 20px; border-top: 1px solid #1e293b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎮 RadarGamer Comparador</h1>
+      <p class="sub">Compará precios en vivo de claves de PC / Steam en USD y Pesos Argentinos</p>
+    </header>
+
+    <div class="search-box">
+      <input type="text" id="query" placeholder="Ej: Resident Evil 4, Mafia, Green Hell..." onkeypress="if(event.key==='Enter') buscar()" />
+      <button onclick="buscar()">Buscar Ofertas</button>
+    </div>
+
+    <div id="dolar-info" class="dolar-bar"></div>
+    <div id="resultados"></div>
+
+    <footer>
+      RadarGamer participa en programas de afiliados. Al comprar a través de algunos enlaces, podemos recibir una comisión sin costo adicional para vos. Cotizaciones en ARS estimadas según Dólar MEP y Dólar Tarjeta vigentes.
+    </footer>
+  </div>
+
+  <script>
+    const fmtARS = (num) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(num);
+
+    async function buscar() {
+      const q = document.getElementById('query').value.trim();
+      if (!q) return;
+
+      const cont = document.getElementById('resultados');
+      const dolarBar = document.getElementById('dolar-info');
+      cont.innerHTML = '<p style="text-align:center;color:#94a3b8;">Buscando mejores precios en vivo...</p>';
+
+      try {
+        const res = await fetch(`/api/buscar?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+
+        const { mep, tarjeta } = data.dolares;
+        dolarBar.style.display = 'flex';
+        dolarBar.innerHTML = `<span>💱 <strong>Cotización en vivo:</strong> Dólar MEP ~$${mep} | Dólar Tarjeta ~$${tarjeta}</span><span>ℹ️ Precios oficiales en USD + estimado en ARS</span>`;
+
+        if (!data.resultados || data.resultados.length === 0) {
+          cont.innerHTML = '<p style="text-align:center;">No se encontraron juegos con ese nombre.</p>';
+          return;
+        }
+
+        cont.innerHTML = data.resultados.map(juego => {
+          const igUrl = `https://instant-gaming.com{encodeURIComponent(juego.titulo)}&igr=radargamer`;
+          const filas = juego.ofertas.map(o => `
+            <tr>
+              <td><strong>${o.tienda}</strong></td>
+              <td>${o.descuento > 0 ? `<span class="badge">-${o.descuento}%</span>` : '-'}</td>
+              <td><strong>USD ${o.precioUSD.toFixed(2)}</strong></td>
+              <td>${fmtARS(o.precioUSD * mep)}</td>
+              <td>${fmtARS(o.precioUSD * tarjeta)}</td>
+              <td><a class="buy-link" href="${o.url}" target="_blank" rel="noopener">Ver →</a></td>
+            </tr>
+          `).join('');
+
+          return `
+            <div class="card">
+              <div class="card-header">
+                ${juego.imagen ? `<img src="${juego.imagen}" alt="${juego.titulo}" />` : ''}
+                <div>
+                  <h2 style="margin:0 0 6px 0;">${juego.titulo}</h2>
+                  ${juego.minimoHistorico ? `<div style="color:#94a3b8;font-size:0.9rem;">📉 Mínimo histórico oficial: <strong>USD ${juego.minimoHistorico.toFixed(2)}</strong></div>` : ''}
+                  <a class="ig-btn" href="${igUrl}" target="_blank" rel="noopener">🔥 Buscar precio en Instant Gaming →</a>
+                </div>
+              </div>
+              ${juego.ofertas.length > 0 ? `
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tienda Oficial</th>
+                      <th>Desc.</th>
+                      <th>Precio USD</th>
+                      <th>ARS (MEP/Cripto)</th>
+                      <th>ARS (Tarjeta)</th>
+                      <th>Enlace</th>
+                    </tr>
+                  </thead>
+                  <tbody>${filas}</tbody>
+                </table>
+              ` : '<p style="color:#94a3b8;">Sin ofertas activas en tiendas oficiales ahora mismo.</p>'}
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        cont.innerHTML = '<p style="color:#f87171;text-align:center;">Ocurrió un error al consultar los precios. Intentá de nuevo.</p>';
+      }
+    }
+  </script>
+</body>
+</html>
