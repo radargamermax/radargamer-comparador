@@ -8,14 +8,14 @@ export default async function handler(req, res) {
 
   try {
     // 1. Obtener cotizaciones del dólar en Argentina en vivo
-    const dolarRes = await fetch('https://dolarapi.com');
+    const dolarRes = await fetch('https://dolarapi.com/v1/dolares');
     const dolares = await dolarRes.json();
     const mep = dolares.find(d => d.casa === 'bolsa')?.venta || 1665;
     const tarjeta = dolares.find(d => d.casa === 'tarjeta')?.venta || 2151;
 
     // 2. Buscar el juego en IsThereAnyDeal
     const searchRes = await fetch(
-      `https://isthereanydeal.com{apiKey}&title=${encodeURIComponent(q)}&results=5`
+      `https://api.isthereanydeal.com/games/search/vi?key=${apiKey}&title=${encodeURIComponent(q)}&results=5`
     );
     const games = await searchRes.json();
 
@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 
     // 3. Buscar los precios actuales y mínimos históricos
     const pricesRes = await fetch(
-      `https://isthereanydeal.com{apiKey}&country=US&nondeals=true`,
+      `https://apy.isthereanydeal.com/games/prices/v3?key=${apiKey}&country=US&nondeals=true`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
