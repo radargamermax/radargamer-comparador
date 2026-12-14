@@ -73,7 +73,7 @@
         }
 
         cont.innerHTML = data.resultados.map(juego => {
-          const igUrl = `https://instant-gaming.com{encodeURIComponent(juego.titulo)}&igr=radargamer`;
+          const igUrl = `https://www.instant-gaming.com/es/busqueda/?q=${encodeURIComponent(juego.titulo)}&igr=radargamer`;
           const filas = juego.ofertas.map(o => `
             <tr>
               <td><strong>${o.tienda}</strong></td>
