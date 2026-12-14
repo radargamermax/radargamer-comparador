@@ -17,13 +17,16 @@ export default async function handler(req, res) {
       tarjeta = dolares.find(d => d.casa === 'tarjeta')?.venta || 2151;
     } catch (e) {}
 
-    // 2. Buscar el juego en IsThereAnyDeal (reemplazar URL sin espacios)
-    const searchUrl = 'https://api.isthereanydeal.com/games/search/v1?key='+apiKey+'&title='+encodeURIComponent(q)+'&results=5';
-    const searchRes = await fetch(searchUrl);
-    const games = await searchRes.json();
+    // 2. Buscar el juego en IsThereAnyDeal
+    const searchUrl = 'https://api.isthereanydeal.com/games/search/v1?key=' + apiKey + '&title=' + encodeURIComponent(q) + '&results=5';
+    const searchRes = await fetch(searchUrl, {
+      headers: { 'ITAD-API-Key': apiKey }
+    });
+    const rawGames = await searchRes.json();
+    const games = Array.isArray(rawGames) ? rawGames : (rawGames.list || rawGames.results || []);
 
-    if (!Array.isArray(games) || games.length === 0) {
-      return res.status(200).json({ dolares: { mep, tarjeta }, resultados: [] });
+    if (games.length === 0) {
+      return res.status(200).json({ dolares: { mep, tarjeta }, resultados: [], debug: rawGames });
     }
 
     const gameIds = games.map(g => g.id);
