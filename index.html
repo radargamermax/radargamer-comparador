@@ -48,7 +48,7 @@
     </footer>
   </div>
 
-    <script>
+      <script>
     const fmtARS = (num) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(num);
 
     async function buscar() {
@@ -60,8 +60,26 @@
       cont.innerHTML = '<p style="text-align:center;color:#94a3b8;">Buscando mejores precios en vivo...</p>';
 
       try {
+        // 1. Consultar precios oficiales y dólar en tu API
         const res = await fetch(`/api/buscar?q=${encodeURIComponent(q)}`);
         const data = await res.json();
+
+        // 2. Consultar catálogo en vivo de Instant Gaming desde el navegador
+        let igHits = [];
+        try {
+          const igAlgoliaUrl = 'h t t p s : / / x k q l u u 6 z 4 4 - d s n . a l g o l i a . n e t / 1 / i n d e x e s / i g _ p r o d _ e n / q u e r y';
+          const igRes = await fetch(igAlgoliaUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Algolia-Application-Id': 'XKQLUU6Z44',
+              'X-Algolia-API-Key': '38748b2f811314c70a1b19a5d33f7a40'
+            },
+            body: JSON.stringify({ query: q, hitsPerPage: 15 })
+          });
+          const igData = await igRes.json();
+          igHits = igData.hits || [];
+        } catch (e) {}
 
         const { mep, tarjeta } = data.dolares;
         dolarBar.style.display = 'flex';
@@ -73,7 +91,35 @@
         }
 
         cont.innerHTML = data.resultados.map(juego => {
-          const filas = juego.ofertas.map(o => `
+          let ofertas = [...juego.ofertas];
+
+          // Buscar coincidencia en Instant Gaming (solo PC / Steam)
+          const tituloLimpio = juego.titulo.toLowerCase().replace(/[^a-z0-9]/g, '');
+          const matchIG = igHits.find(h => {
+            const hName = (h.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const esPC = !h.platform || String(h.platform).toLowerCase().includes('pc') || String(h.platform).toLowerCase().includes('steam');
+            return esPC && (hName === tituloLimpio || hName.includes(tituloLimpio) || tituloLimpio.includes(hName));
+          });
+
+          if (matchIG && (matchIG.price || matchIG.price_usd)) {
+            const precioIG = Number(matchIG.price_usd || matchIG.price);
+            const rawUrl = matchIG.url || juego.igFallbackUrl;
+            const igProductUrl = rawUrl.includes('igr=radargamer') ? rawUrl : (rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'igr=radargamer');
+
+            // Evitar duplicados si ya vino desde el servidor
+            if (!ofertas.some(o => o.tienda.includes('Instant Gaming'))) {
+              ofertas.push({
+                tienda: 'Instant Gaming ⭐',
+                precioUSD: precioIG,
+                descuento: Number(matchIG.discount || 0),
+                url: igProductUrl,
+                destacado: true
+              });
+              ofertas.sort((a, b) => a.precioUSD - b.precioUSD);
+            }
+          }
+
+          const filas = ofertas.map(o => `
             <tr style="${o.destacado ? 'background: rgba(255, 84, 0, 0.14);' : ''}">
               <td><strong>${o.tienda}</strong></td>
               <td>${o.descuento > 0 ? `<span class="badge">-${o.descuento}%</span>` : '-'}</td>
@@ -94,7 +140,7 @@
                   <a class="ig-btn" href="${juego.igFallbackUrl}" target="_blank" rel="noopener">🔥 Ver en Instant Gaming →</a>
                 </div>
               </div>
-              ${juego.ofertas.length > 0 ? `
+              ${ofertas.length > 0 ? `
                 <table>
                   <thead>
                     <tr>
